@@ -1,0 +1,28 @@
+# PodDisruptionBudgets: during voluntary disruptions such as
+# `kubectl drain` or a GKE node upgrade, Kubernetes keeps at least one pod
+# of each service running. It waits for a replacement to be ready elsewhere
+# before evicting the last copy.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: web, namespace: studyhall }
+spec: { minAvailable: 1, selector: { matchLabels: { app: web } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: auth, namespace: studyhall }
+spec: { minAvailable: 1, selector: { matchLabels: { app: auth } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: focus, namespace: studyhall }
+spec: { minAvailable: 1, selector: { matchLabels: { app: focus } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: rooms, namespace: studyhall }
+spec: { minAvailable: 1, selector: { matchLabels: { app: rooms } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: stats, namespace: studyhall }
+spec: { minAvailable: 1, selector: { matchLabels: { app: stats } } }

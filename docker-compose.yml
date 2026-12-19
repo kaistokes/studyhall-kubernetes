@@ -1,0 +1,87 @@
+# Studyhall local stack: the same seven containers that run on GKE.
+# Start:  docker compose up -d --build     then open http://localhost:8080
+# Stop:   docker compose down              (add -v to also wipe the database volume)
+name: studyhall
+
+# Settings every Python service shares. The <<: lines below merge this block in.
+x-python-service: &python-service
+  environment: &common-env
+    # Every service logs in as the one app user; each uses its own schema.
+    DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/studyhall
+    REDIS_URL: redis://redis:6379/0
+    JWT_SECRET: ${JWT_SECRET}
+    APP_TIMEZONE: Australia/Brisbane
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: studyhall
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data          # named volume: data survives restarts
+      - ./db/init:/docker-entrypoint-initdb.d:ro # runs once, on the first start
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d studyhall"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  auth:
+    <<: *python-service
+    build: { context: ., dockerfile: services/auth/Dockerfile }
+    image: studyhall-auth:local
+    environment:
+      <<: *common-env
+      SERVICE_NAME: auth
+
+  focus:
+    <<: *python-service
+    build: { context: ., dockerfile: services/focus/Dockerfile }
+    image: studyhall-focus:local
+    environment:
+      <<: *common-env
+      SERVICE_NAME: focus
+
+  rooms:
+    <<: *python-service
+    build: { context: ., dockerfile: services/rooms/Dockerfile }
+    image: studyhall-rooms:local
+    environment:
+      <<: *common-env
+      SERVICE_NAME: rooms
+
+  stats:
+    <<: *python-service
+    build: { context: ., dockerfile: services/stats/Dockerfile }
+    image: studyhall-stats:local
+    environment:
+      <<: *common-env
+      SERVICE_NAME: stats
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+      args: { APP_VERSION: v1 }
+    image: studyhall-web:local
+    depends_on: [auth, focus, rooms, stats]
+    ports:
+      - "8080:8080"   # the only published port, like the single load balancer on GKE
+    restart: unless-stopped
+
+volumes:
+  pgdata:

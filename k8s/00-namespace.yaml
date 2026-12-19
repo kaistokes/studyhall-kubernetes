@@ -1,0 +1,15 @@
+# Everything Studyhall runs in its own namespace, so one command can list or delete it all.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: studyhall
+---
+# Non-secret settings shared by the Python services, injected as environment variables.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: studyhall-config
+  namespace: studyhall
+data:
+  REDIS_URL: redis://redis:6379/0
+  APP_TIMEZONE: Australia/Brisbane

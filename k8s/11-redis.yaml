@@ -1,0 +1,38 @@
+# Redis: presence, leaderboards and the event stream.
+# Everything in it is either temporary or rebuilt from new activity, so it
+# runs without a disk. Losing the pod costs a moment of empty rooms and any
+# events not yet read.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: studyhall
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: redis }
+  template:
+    metadata:
+      labels: { app: redis }
+    spec:
+      containers:
+        - name: redis
+          image: redis:7.4-alpine
+          ports:
+            - { name: redis, containerPort: 6379 }
+          readinessProbe:
+            exec: { command: ["redis-cli", "ping"] }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: studyhall
+spec:
+  selector: { app: redis }
+  ports:
+    - { name: redis, port: 6379, targetPort: redis }

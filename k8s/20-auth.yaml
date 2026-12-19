@@ -1,0 +1,74 @@
+# auth: a Deployment keeps 2+ identical pods running, and a ClusterIP Service
+# gives them one stable in-cluster address (auth:8000) that spreads calls
+# across whichever pods are ready.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth
+  namespace: studyhall
+  labels: { app: auth }
+spec:
+  replicas: 2                       # the autoscaler adjusts this between 2 and 5
+  revisionHistoryLimit: 5           # old ReplicaSets kept for `kubectl rollout undo`
+  selector:
+    matchLabels: { app: auth }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1                   # start one new pod at a time...
+      maxUnavailable: 0             # ...and never drop below the full count during an update
+  template:
+    metadata:
+      labels: { app: auth, tier: api }
+    spec:
+      # Spread replicas across nodes, so losing one node never takes out every copy.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: auth }
+      terminationGracePeriodSeconds: 20
+      containers:
+        - name: auth
+          image: australia-southeast1-docker.pkg.dev/YOUR_PROJECT_ID/studyhall/auth:v1
+          ports:
+            - { name: http, containerPort: 8000 }
+          envFrom:
+            - configMapRef: { name: studyhall-config }
+          env:
+            - { name: SERVICE_NAME, value: auth }
+            # The app user's login, from the studyhall-secrets Secret.
+            - { name: DB_USER, valueFrom: { secretKeyRef: { name: studyhall-secrets, key: POSTGRES_USER } } }
+            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: studyhall-secrets, key: POSTGRES_PASSWORD } } }
+            # $(DB_USER) and $(DB_PASSWORD) are filled in by Kubernetes from the variables above.
+            - { name: DATABASE_URL, value: "postgresql://$(DB_USER):$(DB_PASSWORD)@postgres:5432/studyhall" }
+            - { name: JWT_SECRET, valueFrom: { secretKeyRef: { name: studyhall-secrets, key: JWT_SECRET } } }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }   # what the scheduler reserves; autoscaling measures against this
+            limits: { cpu: 500m, memory: 256Mi }     # the most the pod may use
+          readinessProbe:                            # failing: removed from the Service, not restarted
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:                             # failing: container restarted
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+          lifecycle:
+            # On shutdown, wait 5 s before stopping so the Service has removed
+            # this pod and no new request arrives mid-shutdown.
+            preStop:
+              exec: { command: ["sleep", "5"] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth
+  namespace: studyhall
+spec:
+  type: ClusterIP                   # reachable only inside the cluster
+  selector: { app: auth }
+  ports:
+    - { name: http, port: 8000, targetPort: http }

@@ -1,0 +1,46 @@
+# A one-off Job that puts CPU load on the app for 5 minutes so the
+# autoscaler has something to react to. It is the same idea as the busybox
+# load generator in the Kubernetes HPA walkthrough, but it logs in instead of
+# fetching a page: every login runs bcrypt, which is CPU-heavy by design, so
+# the auth pods heat up and the auth HPA adds replicas.
+#   Start:  kubectl apply -f k8s/40-loadgen-job.yaml
+#   Watch:  kubectl -n studyhall get hpa auth --watch
+#   Again:  kubectl -n studyhall delete job loadgen, then apply again
+# Needs the demo users from the seed script (ava / studyhall-demo).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: loadgen
+  namespace: studyhall
+spec:
+  backoffLimit: 0                  # don't retry: one run per apply
+  ttlSecondsAfterFinished: 600     # tidy up ten minutes after it finishes
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: loadgen
+          image: busybox:1.36
+          env:
+            - { name: TARGET, value: "http://web" }   # the web Service, port 80
+          command: ["sh", "-c"]
+          args:
+            - |
+              # Stop after 300 seconds.
+              end=$(( $(date +%s) + 300 ))
+              # Start 8 loops side by side (& runs each one in the background).
+              for i in 1 2 3 4 5 6 7 8; do
+                while [ "$(date +%s)" -lt "$end" ]; do
+                  # -q: quiet, -O /dev/null: throw the reply away.
+                  # --post-data sends a POST with this JSON body.
+                  wget -q -O /dev/null --header "Content-Type: application/json" \
+                    --post-data '{"username":"ava","password":"studyhall-demo"}' \
+                    "$TARGET/api/auth/login" || echo "request failed"
+                done &
+              done
+              echo "8 loops logging in for 5 minutes"
+              wait          # wait for all 8 loops to finish
+              echo "done"
+          resources:
+            requests: { cpu: 100m, memory: 16Mi }
+            limits: { cpu: 500m, memory: 64Mi }

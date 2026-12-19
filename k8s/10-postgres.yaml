@@ -1,0 +1,63 @@
+# PostgreSQL: one pod with its own persistent disk.
+# A StatefulSet (not a Deployment) gives the pod a stable identity and
+# reattaches the same disk whenever Kubernetes recreates it.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: studyhall
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - { name: postgres, containerPort: 5432 }
+          env:
+            - { name: POSTGRES_DB, value: studyhall }
+            # A new disk has a lost+found folder at its root, which PostgreSQL
+            # refuses to initialise into, so the data lives one folder down.
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+            # Values come from the studyhall-secrets Secret, created from .env by deploy.sh.
+            - { name: POSTGRES_USER, valueFrom: { secretKeyRef: { name: studyhall-secrets, key: POSTGRES_USER } } }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: studyhall-secrets, key: POSTGRES_PASSWORD } } }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: init, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d studyhall"]
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits: { cpu: "1", memory: 512Mi }
+      volumes:
+        # The same two init scripts Compose uses, from a ConfigMap made by deploy.sh.
+        - name: init
+          configMap: { name: postgres-init }
+  # Kubernetes creates one PersistentVolumeClaim from this template. On GKE it
+  # becomes a Compute Engine persistent disk that outlives any pod.
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests: { storage: 5Gi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres          # services connect to postgres:5432
+  namespace: studyhall
+spec:
+  selector: { app: postgres }
+  ports:
+    - { name: postgres, port: 5432, targetPort: postgres }

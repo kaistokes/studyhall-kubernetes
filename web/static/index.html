@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Studyhall</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="version.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <span class="brand">Studyhall</span>
+    <nav class="tabs" id="tabs" hidden>
+      <button data-view="focus" class="on">Focus</button>
+      <button data-view="rooms">Rooms</button>
+      <button data-view="stats">Stats</button>
+    </nav>
+    <div class="who" id="who" hidden><span id="who-name"></span><button id="logout" class="link">Log out</button></div>
+  </header>
+
+  <main>
+    <!-- Sign in / sign up -->
+    <section id="view-auth" class="view auth">
+      <div class="card narrow">
+        <h1>Focus together</h1>
+        <p class="muted">Run a focus session alone or with your study group, and see who is working right now.</p>
+        <form id="auth-form">
+          <label>Username <input id="f-username" autocomplete="username" required></label>
+          <label id="f-display-wrap" hidden>Display name <input id="f-display" maxlength="40"></label>
+          <label>Password <input id="f-password" type="password" autocomplete="current-password" required></label>
+          <p class="error" id="auth-error" hidden></p>
+          <button class="primary" id="auth-submit">Log in</button>
+        </form>
+        <p class="muted small">
+          <span id="auth-switch-text">New here?</span>
+          <button class="link" id="auth-switch">Create an account</button>
+        </p>
+      </div>
+    </section>
+
+    <!-- Focus timer -->
+    <section id="view-focus" class="view" hidden>
+      <div class="card timer-card">
+        <div id="idle">
+          <h2>Start a session</h2>
+          <form id="start-form" class="grid-form">
+            <label class="wide">What are you working on? <input id="s-intention" maxlength="120" required placeholder="Finish the proposal draft"></label>
+            <label>Length
+              <select id="s-minutes">
+                <option value="1">1 min (demo)</option>
+                <option value="5">5 min</option>
+                <option value="25" selected>25 min</option>
+                <option value="50">50 min</option>
+              </select>
+            </label>
+            <label>Where <select id="s-room"><option value="">Solo</option></select></label>
+            <button class="primary">Start focusing</button>
+          </form>
+        </div>
+        <div id="running" hidden>
+          <p class="muted" id="r-where"></p>
+          <p class="clock" id="r-clock">25:00</p>
+          <div class="bar"><span id="r-bar"></span></div>
+          <p class="intention" id="r-intention"></p>
+          <div class="row">
+            <button class="primary" id="r-finish" disabled>Finish</button>
+            <button id="r-abandon">Give up</button>
+          </div>
+        </div>
+        <p class="error" id="focus-error" hidden></p>
+      </div>
+      <div class="card">
+        <h2>Recent sessions</h2>
+        <ul class="list" id="history"><li class="muted">No sessions yet.</li></ul>
+      </div>
+    </section>
+
+    <!-- Rooms -->
+    <section id="view-rooms" class="view two-col" hidden>
+      <div class="col">
+        <div class="card">
+          <h2>Your rooms</h2>
+          <ul class="list rooms" id="room-list"><li class="muted">You haven't joined a room yet.</li></ul>
+        </div>
+        <div class="card">
+          <form id="create-form" class="inline-form">
+            <label>New room <input id="c-name" maxlength="60" required placeholder="Cloud crew"></label>
+            <button>Create</button>
+          </form>
+          <form id="join-form" class="inline-form">
+            <label>Invite code <input id="j-code" maxlength="6" minlength="6" required placeholder="ABC234"></label>
+            <button>Join</button>
+          </form>
+          <p class="error" id="rooms-error" hidden></p>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card" id="room-detail">
+          <p class="muted">Pick a room to see who is focusing.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Stats -->
+    <section id="view-stats" class="view" hidden>
+      <div class="tiles">
+        <div class="tile"><span class="label">Today</span><span class="big" id="t-today">0</span><span class="unit">minutes</span></div>
+        <div class="tile"><span class="label">This week</span><span class="big" id="t-week">0</span><span class="unit">minutes</span></div>
+        <div class="tile"><span class="label">Streak</span><span class="big" id="t-streak">0</span><span class="unit">days</span></div>
+        <div class="tile"><span class="label">Sessions</span><span class="big" id="t-sessions">0</span><span class="unit">completed</span></div>
+      </div>
+      <div class="two-col">
+        <div class="card"><h2>Last 7 days</h2><div class="chart" id="chart"></div></div>
+        <div class="card"><h2>This week's leaderboard</h2><ol class="board" id="board-global"></ol></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Which pods answered: the load-balancing evidence for the demo -->
+  <footer class="footer">
+    <span class="version" id="version">v?</span>
+    <span>web <b id="pod-web">-</b></span>
+    <span>auth <b id="pod-auth">-</b></span>
+    <span>focus <b id="pod-focus">-</b></span>
+    <span>rooms <b id="pod-rooms">-</b></span>
+    <span>stats <b id="pod-stats">-</b></span>
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>
